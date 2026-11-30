@@ -552,8 +552,8 @@ PathNode *findGamePath(int mapGrid[100][100], int m, int n, int startX,
     int cx = goalX, cy = goalY;
     while (cx != -1 && cy != -1)
     {
-        string name = (traceDir[cx][cy] == -1) ? "Start" : dirNames[traceDir[cx][cy]];
-        PathNode *node = makePathNode(name, f[cx][cy], g[cx][cy], h[cx][cy]);
+        if(traceDir[cx][cy] == -1)  break;
+        PathNode *node = makePathNode(dirNames[traceDir[cx][cy]], f[cx][cy], g[cx][cy], h[cx][cy]);
         node->next = head;
         head = node;
         int px = traceX[cx][cy];

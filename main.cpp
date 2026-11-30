@@ -2,17 +2,19 @@
 #include "Algo.h"
 using namespace std;
 // ko nop len lms
-void printPath(PathNode *head)
-{
-    cout << "Solution Path:\n";
-    while (head != nullptr)
-    {
-        cout << "Node: " << head->name
-             << " | f: " << head->f
-             << " | g: " << head->g
-             << " | h: " << head->h << "\n";
-        head = head->next;
-    }
+void printPath(PathNode* head, bool showProb = false) {
+cout<< "Solution Path:\n";
+while (head != nullptr) {
+cout << "Node: " << head->name
+<< " | f: " << head->f
+<< " | g: " << head->g
+<< " | h: " << head->h;
+if (showProb) {
+cout << " | pSafe: " << head->pSafe;
+}
+cout << "\n";
+head = head->next;
+}
 }
 
 void task1()
@@ -21,11 +23,18 @@ void task1()
     double weightMatrix[100][100] = {0};
     weightMatrix[0][1] = 1;
     weightMatrix[0][2] = 4;
+    weightMatrix[1][0] = 1;
     weightMatrix[1][2] = 2;
     weightMatrix[1][3] = 5;
+    weightMatrix[2][0] = 4;
+    weightMatrix[2][1] = 2;
     weightMatrix[2][3] = 1;
     weightMatrix[2][4] = 6;
+    weightMatrix[3][1] = 5;
+    weightMatrix[3][2] = 1;
     weightMatrix[3][4] = 3;
+    weightMatrix[4][2]=6;
+    weightMatrix[4][3]=3;
     PathNode *result = findMeshPath(weightMatrix, 0, 4);
     if(result != nullptr) printPath(result);
     else cout<<"No Path"<<endl;
@@ -110,36 +119,7 @@ void task3()
 
     PathNode* path = findProbabilisticPath(distMatrix, riskMatrix, coords, startPoint, goalPoint, lambda, mode);
     if (path == nullptr) return;
-    printPath(path);
-
-    // Psafe 
-    PathNode* cur = path;
-    double finalPSafe = 1.0;
-    cout << "Path is: ";
-    while (cur != nullptr)
-    {
-        for (int i = 0; i < 6; i++)
-        {
-            string coordStr = "(" + to_string(coords[i][0]) + "," + to_string(coords[i][1]) + ")";
-            if (cur->name == coordStr)
-            {
-                cout << nodeNames[i];
-                break;
-            }
-        }
-
-        if (cur->next != nullptr)
-        {
-            cout << "->";
-        }
-        else
-        {
-            finalPSafe = cur->pSafe;
-        }
-        cur = cur->next;
-    }
-    cout << endl;
-    cout << "Psafe is " << finalPSafe << endl;
+    printPath(path,true);
     freePath(path);
 }
 
@@ -213,10 +193,10 @@ void task5()
 /*----------------------------------------------------------------*/
 int main()
 {
-    task1();
+    //task1();
     //task2();
     //task3();
-    //task4();
+    task4();
     //task5();
     return 0;
 }

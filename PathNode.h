@@ -1,9 +1,9 @@
 #ifndef PATHNODE_H
 #define PATHNODE_H
 #include<string>
-using namespace std;
+
 struct PathNode {
-    string name;
+    std::string name;
     double f;
     double g;
     double h;
@@ -11,7 +11,7 @@ struct PathNode {
     PathNode*next;
 };
 
-PathNode* makePathNode (const string &name, double f,double g, double h);
+PathNode* makePathNode (const std::string &name, double f,double g, double h);
 void freePath(PathNode* head);
 
 #endif

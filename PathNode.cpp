@@ -1,5 +1,5 @@
 #include "PathNode.h"
-PathNode *makePathNode(const string&name,double f, double g,double h)
+PathNode *makePathNode(const std::string&name,double f, double g,double h)
 {
     PathNode* p = new PathNode;
     p->name= name;
