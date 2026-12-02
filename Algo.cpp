@@ -552,7 +552,8 @@ PathNode *findGamePath(int mapGrid[100][100], int m, int n, int startX,
     int cx = goalX, cy = goalY;
     while (cx != -1 && cy != -1)
     {
-        if(traceDir[cx][cy] == -1)  break;
+        if (traceDir[cx][cy] == -1)
+            break;
         PathNode *node = makePathNode(dirNames[traceDir[cx][cy]], f[cx][cy], g[cx][cy], h[cx][cy]);
         node->next = head;
         head = node;
@@ -565,51 +566,87 @@ PathNode *findGamePath(int mapGrid[100][100], int m, int n, int startX,
 }
 
 /*----------------------------------------------------------------*/
-
-struct OpenNode
-{
-    int cell;
-    int dir;
-    double f, g;
-    int order;
-    bool inOpen;
-};
-
 double calcHeuristicTask5(int r, int c, int exitX, int exitY, int mode)
 {
     int dr = abs(r - exitX);
     int dc = abs(c - exitY);
     if (mode == 1)
-        return dr + dc; // Manhattan
-    return max(dr, dc); // Chebyshev
+        return dr + dc;
+    return max(dr, dc);
+}
+const int T5_MAXOPEN = 160010;
+int openCell[T5_MAXOPEN]; // r * n + c
+int openDir[T5_MAXOPEN];  // huong da qua
+double openF[T5_MAXOPEN];
+double openG[T5_MAXOPEN];
+int openOrder[T5_MAXOPEN]; // FIFO
+bool inOpen[T5_MAXOPEN];
+int openCount;
+int orderTime; // ktra thu tu
+int tieBreaking()
+{
+    int best_idx = -1;
+    double minF = intMax, maxG = -1.0;
+    int min_ord = intMax;
+    for (int i = 0; i < openCount; i++)
+    {
+        if (!inOpen[i])
+            continue;
+        bool better = false;
+        if (openF[i] < minF)
+            better = true;
+        else if (openF[i] == minF)
+        {
+            if (openG[i] > maxG)
+                better = true;
+            else if (openG[i] == maxG && openOrder[i] < min_ord)
+                better = true;
+        }
+        if (better)
+        {
+            minF = openF[i];
+            maxG = openG[i];
+            min_ord = openOrder[i];
+            best_idx = i;
+        }
+    }
+    return best_idx;
 }
 
 PathNode *findPCBPath(int pcbGrid[100][100], int m, int n, int startX,
-                      int startY, int exitX, int exitY,
-                      double weightMatrix[100][100], int mode)
+                      int startY, int exitX, int exitY, double weightMatrix[100][100], int mode)
 {
-    const double INF = 1e9;
-    int total = m * n;
+    if (m <= 0 || n <= 0 || m > 100 || n > 100)
+        return nullptr;
+    if (startX < 0 || startX >= m || startY < 0 || startY >= n)
+        return nullptr;
+    if (exitX < 0 || exitX >= m || exitY < 0 || exitY >= n)
+        return nullptr;
+    if (pcbGrid[startX][startY] == 1 || pcbGrid[exitX][exitY] == 1)
+        return nullptr;
 
-    // 1. Khởi tạo ma trận trọng số = 0.0 (chặn tràn mảng 100x100)
-    for (int i = 0; i < total && i < 100; i++)
-        for (int j = 0; j < total && j < 100; j++)
+    // khoi tao weightMatrix
+    for (int i = 0; (i < m * n) && (i < 100); i++)
+    {
+        for (int j = 0; (j < m * n) && (j < 100); j++)
+        {
             weightMatrix[i][j] = 0.0;
+        }
+    }
+    const int dr[8] = {-1, 1, 0, 0, -1, -1, 1, 1};
+    const int dc[8] = {0, 0, -1, 1, -1, 1, -1, 1};
+    int noDir = 8;
+    double penB = 0.5;
 
-    const int dr[4] = {-1, 1, 0, 0}; // Up, Down, Left, Right
-    const int dc[4] = {0, 0, -1, 1};
-    const int noDir = 4;
-    const double pen = 0.5;
-
-    // 2. Chuyển lưới -> ma trận trọng số
+    // chuyen thanh weightmatrix
     for (int r = 0; r < m; r++)
     {
         for (int c = 0; c < n; c++)
         {
             if (pcbGrid[r][c] == 1)
-                continue;
+                continue; // vat can
             int u = r * n + c;
-            for (int i = 0; i < 4; i++)
+            for (int i = 0; i < 8; i++)
             {
                 int nr = r + dr[i];
                 int nc = c + dc[i];
@@ -619,139 +656,132 @@ PathNode *findPCBPath(int pcbGrid[100][100], int m, int n, int startX,
                     continue;
                 int v = nr * n + nc;
                 if (u < 100 && v < 100)
-                    weightMatrix[u][v] = 1.0;
+                {
+                    if (i < 4)
+                        weightMatrix[u][v] = 1.0; // straight
+                    else
+                        weightMatrix[u][v] = 1.5;
+                }
             }
         }
     }
 
-    // ktra dau vào
-    if (startX < 0 || startX >= m || startY < 0 || startY >= n)
-        return nullptr;
-    if (exitX < 0 || exitX >= m || exitY < 0 || exitY >= n)
-        return nullptr;
-    if (pcbGrid[startX][startY] == 1 || pcbGrid[exitX][exitY] == 1)
-        return nullptr;
-
-    // A* với trạng thái
-    static double g[10001][5];
-    static bool inClosed[10001][5];
-    static int traceU[10001][5], traceD[10001][5];
-    for (int i = 0; i < total; i++)
+    static double g[10001][9];
+    static bool inClosed[10001][9];
+    static int traceU[10001][9], traceD[10001][9];
+    for (int i = 0; i < m * n; i++)
     {
-        for (int d = 0; d < 5; d++)
+        for (int d = 0; d < 9; d++)
         {
-            g[i][d] = INF;
+            g[i][d] = intMax;
             inClosed[i][d] = false;
             traceU[i][d] = -1;
             traceD[i][d] = -1;
         }
     }
+    openCount = 0;
+    orderTime = 0;
 
-    const int MAXOPEN = 160010;
-    static OpenNode openList[MAXOPEN];
-    int openCount = 0; // số phần tử trong Open
-    int orderTime = 0; // quy tắc FIFO
+    // dua start vao open
     int startID = startX * n + startY;
     int goalID = exitX * n + exitY;
-
-    double hStart = calcHeuristicTask5(startX, startY, exitX, exitY, mode);
-    g[startID][noDir] = 0.0;
-    openList[openCount++] = {startID, noDir, hStart, 0.0, orderTime++, true};
-
+    g[startID][8] = 0.0;
+    openCell[openCount] = startID;
+    openDir[openCount] = 8;
+    openF[openCount] = calcHeuristicTask5(startX, startY, exitX, exitY, mode);
+    openG[openCount] = 0.0;
+    openOrder[openCount] = orderTime++;
+    inOpen[openCount] = true;
+    openCount++;
+    // loops
     while (true)
     {
-        // Chọn f nhỏ nhất, hòa thì chọn order nhỏ nhất (FIFO)
-        int best_idx = -1;
-        double minF = 1e18;
-        int min_ord = 2147483647;
-        for (int i = 0; i < openCount; i++)
-        {
-            if (!openList[i].inOpen)
-                continue;
-            if (openList[i].f < minF ||
-                (openList[i].f == minF && openList[i].order < min_ord))
-            {
-                minF = openList[i].f;
-                min_ord = openList[i].order;
-                best_idx = i;
-            }
-        }
-        if (best_idx == -1)
-            return nullptr; // no path
-
-        OpenNode curr = openList[best_idx];
-        openList[best_idx].inOpen = false;
-
-        if (inClosed[curr.cell][curr.dir])
+        int best = tieBreaking();
+        if (best == -1)
+            return nullptr;
+        int curCell = openCell[best];
+        int curDir = openDir[best];
+        double curG = openG[best];
+        inOpen[best] = false;
+        if (inClosed[curCell][curDir])
             continue;
-        if (curr.g > g[curr.cell][curr.dir])
+        if (curG > g[curCell][curDir])
             continue;
-        inClosed[curr.cell][curr.dir] = true;
+        inClosed[curCell][curDir] = true;
 
-        int r = curr.cell / n;
-        int c = curr.cell % n;
-
-        // Backtracking
-        if (curr.cell == goalID)
+        // backtracking
+        if (curCell == goalID)
         {
             PathNode *head = nullptr;
-            int trace_u = curr.cell;
-            int trace_d = curr.dir;
+            int cell = curCell;
+            int dir = curDir;
 
-            while (trace_u != -1)
+            while (cell != -1)
             {
-                int rr = trace_u / n;
-                int cc = trace_u % n;
+                int r = cell / n;
+                int c = cell % n;
 
-                string name = "(" + to_string(rr) + "," + to_string(cc) + ")";
-                double node_g = g[trace_u][trace_d];
-                double node_h = calcHeuristicTask5(rr, cc, exitX, exitY, mode);
-                double node_f = node_g + node_h;
+                string name = "(" + to_string(r) + ", " + to_string(c) + ")";
+                double g_r = g[cell][dir];
+                double h_r = calcHeuristicTask5(r, c, exitX, exitY, mode);
 
-                PathNode *newNode = makePathNode(name, node_f, node_g, node_h);
-                newNode->next = head;
-                head = newNode;
+                PathNode *node = makePathNode(name, g_r + h_r, g_r, h_r);
+                node->next = head;
+                head = node;
 
-                int next_u = traceU[trace_u][trace_d];
-                int next_d = traceD[trace_u][trace_d];
-                trace_u = next_u;
-                trace_d = next_d;
+                int nextCell = traceU[cell][dir];
+                int nextDir = traceD[cell][dir];
+                cell = nextCell;
+                dir = nextDir;
             }
             return head;
         }
 
-        for (int i = 0; i < 4; i++)
+        // mo rong 8 huong
+        int r = curCell / n; // toa do o dang xet
+        int c = curCell % n;
+        for (int i = 0; i < 8; i++)
         {
             int nr = r + dr[i];
             int nc = c + dc[i];
 
             if (nr < 0 || nr >= m || nc < 0 || nc >= n)
-                continue; // ktra hướng
+                continue;
             if (pcbGrid[nr][nc] == 1)
                 continue;
 
             int nextID = nr * n + nc;
-            if (weightMatrix[curr.cell][nextID] == 0.0)
-                continue;
+            double stepCost;
+            if (i < 4)
+                stepCost = 1.0;
+            else
+                stepCost = 1.5;
 
-            // Phạt uốn dây nếu đổi hướng
             double penalty = 0.0;
-            if (curr.dir != noDir && curr.dir != i)
-                penalty = pen;
+            if (curDir != noDir && curDir != i)
+                penalty = penB;
 
-            double newG = curr.g + weightMatrix[curr.cell][nextID] + penalty;
+            double newG = curG + stepCost + penalty;
 
             if (newG < g[nextID][i] && !inClosed[nextID][i])
             {
-                if (openCount >= MAXOPEN)
-                    continue; // bảo vệ tràn mảng
+                if (openCount >= T5_MAXOPEN)
+                    continue;
 
                 g[nextID][i] = newG;
-                traceU[nextID][i] = curr.cell;
-                traceD[nextID][i] = curr.dir;
+                traceU[nextID][i] = curCell;
+                traceD[nextID][i] = curDir;
 
                 double h_val = calcHeuristicTask5(nr, nc, exitX, exitY, mode);
-                openList[openCount++] = {nextID, i, newG + h_val, newG, orderTime++, true};
+
+                // them vao open
+                openCell[openCount] = nextID;
+                openDir[openCount] = i;
+                openF[openCount] = newG + h_val;
+                openG[openCount] = newG;
+                openOrder[openCount] = orderTime++;
+                inOpen[openCount] = true;
+                openCount++;
             }
         }
     }
