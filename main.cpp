@@ -1,7 +1,7 @@
 #include <iostream>
 #include "Algo.h"
 using namespace std;
-// ko nop len lms
+
 void printPath(PathNode *head, bool showProb = false)
 {
     cout << "Solution Path:\n";
@@ -19,7 +19,6 @@ void printPath(PathNode *head, bool showProb = false)
         head = head->next;
     }
 }
-
 void task1()
 {
     cout << "==========TASK 1==========" << endl;
@@ -237,6 +236,6 @@ int main()
     // task2();
     // task3();
     // task4();
-    task5();
+     task5();
     return 0;
 }
